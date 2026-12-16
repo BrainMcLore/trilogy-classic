@@ -19,6 +19,7 @@ macro_rules! localized {
  };
 }
 mod install;
+mod online;
 mod pack;
 use eframe::egui::*;
 use pack::*;
@@ -101,10 +102,13 @@ fn skyline(ui: &mut Ui, i: usize, color: Color32) {
     }
 }
 enum Done {
+    Online(Pack, String),
     Loaded(Pack),
     Report(String),
 }
 struct App {
+    lib: online::Library,
+    pool: Arc<Pack>,
     root: String,
     selected: [bool; 3],
     pack: Arc<Pack>,
@@ -133,6 +137,107 @@ impl App {
         }
     }
 }
+impl App {
+    fn library_ui(&mut self, ctx: &Context, ui: &mut Ui) {
+        let ready = self.busy.is_none();
+        ui.visuals_mut().override_text_color = Some(Color32::from_rgb(220, 227, 240));
+        let mut job = None;
+        let lib = &mut self.lib;
+        ui.add_enabled_ui(ready, |ui| {
+            ui.horizontal(|u| {
+                if u.add(btn(tr!("Назад", "Back"), false)).clicked() {
+                    lib.open = false;
+                    lib.key.clear();
+                }
+                u.label(title(tr!("БИБЛИОТЕКА МОДОВ", "MOD LIBRARY"), 17., MINT));
+                u.with_layout(Layout::right_to_left(Align::Center), |v| {
+                    v.hyperlink_to("Nexus API ↗", "https://www.nexusmods.com/users/myaccount?tab=api");
+                });
+            });
+            ui.label(tr!(
+                "Nexus Free — скачайте архивы по ссылкам. Premium — вставьте личный API-ключ для автозагрузки.",
+                "Nexus Free — use the links to download archives. Premium — enter your personal API key for automatic downloads."
+            ));
+            ui.horizontal(|u| {
+                if u.add(btn(tr!("Архивы…", "Archives…"), false)).clicked() {
+                    if let Some(d) = rfd::FileDialog::new().pick_folder() {
+                        lib.folder = d;
+                    }
+                }
+                u.label(lib.folder.file_name().unwrap_or_default().to_string_lossy()).on_hover_text(lib.folder.display().to_string());
+                u.add(TextEdit::singleline(&mut lib.key).password(true).desired_width(330.).hint_text(tr!("Ключ Nexus · необязательно", "Nexus key · optional")));
+            });
+            let cat = catalog();
+            ui.columns(3, |cols| {
+                for (g, col) in cols.iter_mut().enumerate() {
+                    let color = [MINT, PINK, GOLD][g];
+                    Frame::NONE.fill(CARD).corner_radius(10).inner_margin(10).show(col, |v| {
+                        v.set_min_width(v.available_width());
+                        v.horizontal(|row| {
+                            let mut all = online::GROUPS.iter().enumerate().filter(|(_, r)| cat[r.1].game == g).all(|(i, _)| lib.enabled[i]);
+                            if row.checkbox(&mut all, title(GAMES[g].0, 18., color)).changed() {
+                                for (i, r) in online::GROUPS.iter().enumerate() {
+                                    if cat[r.1].game == g {
+                                        lib.enabled[i] = all
+                                    }
+                                }
+                            }
+                        });
+                        for (i, (name, a, b, n)) in online::GROUPS.iter().copied().enumerate() {
+                            if cat[a].game != g {
+                                continue;
+                            }
+                            v.horizontal(|row| {
+                                row.checkbox(&mut lib.enabled[i], name);
+                                row.with_layout(Layout::right_to_left(Align::Center), |right| {
+                                    if (a..b).all(|id| self.pool.contains_key(&id)) {
+                                        right.colored_label(MINT, "OK");
+                                    } else if n > 0 {
+                                        right.hyperlink_to("Nexus", format!("https://www.nexusmods.com/grandtheftautothetrilogy/mods/{n}?tab=files"));
+                                    } else if i == 0 {
+                                        right.label(tr!("Локально", "Local"));
+                                    } else {
+                                        right.label("GitHub");
+                                    }
+                                });
+                            });
+                        }
+                    });
+                }
+            });
+            ui.horizontal(|u| {
+                if u.add_enabled(lib.enabled.contains(&true), btn(tr!("Собрать набор", "Get selected mods"), true)).clicked() {
+                    let flags = lib.enabled;
+                    let folder = lib.folder.clone();
+                    let key = std::mem::take(&mut lib.key);
+                    let progress = lib.progress.clone();
+                    *progress.lock().unwrap() = Default::default();
+                    let pool = self.pool.clone();
+                    lib.report.clear();
+                    job = Some(move || online::collect(&pool, flags, folder, key, progress).map(|(p, r)| Done::Online(p, r)));
+                }
+                u.label(tr!("Сначала локальные файлы и кеш, затем сеть.", "Local files and cache first, then online sources."));
+            });
+        });
+        if let Some(task) = job {
+            self.job(ctx, task);
+        }
+        if ready {
+            ScrollArea::vertical().max_height(90.).show(ui, |u| {
+                u.label(if self.lib.report.is_empty() {
+                    tr!("После сборки проверьте состав и подтвердите установку на главном экране.", "Review the resulting set before confirming installation on the main screen.")
+                } else {
+                    &self.lib.report
+                });
+            });
+        } else {
+            let (r, text) = self.lib.progress.lock().unwrap().clone();
+            ui.add(ProgressBar::new(r).text(text).animate(true));
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
+}
+
 impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         if let Some(rx) = &self.busy {
@@ -141,6 +246,8 @@ impl eframe::App for App {
                 self.status = match r {
                     Ok(Done::Loaded(p)) => {
                         self.pack = Arc::new(p);
+                        self.pool = self.pack.clone();
+                        self.lib.report.clear();
                         self.update_selection();
                         localized!(
                             "Проверено файлов: {}. Укажите папку назначения.",
@@ -148,8 +255,33 @@ impl eframe::App for App {
                             self.pack.len()
                         )
                     }
+                    Ok(Done::Online(p, r)) => {
+                        let mut msg = localized!("Готово файлов: {}", "Files ready: {}", p.len());
+                        if !r.is_empty() {
+                            msg.push_str(tr!(" · Пропущено: ", " · Skipped: "));
+                            msg.push_str(&r);
+                        }
+                        self.lib.report = msg.clone();
+                        if !p.is_empty() {
+                            Arc::make_mut(&mut self.pool).extend(p.clone());
+                            self.pack = Arc::new(p);
+                            self.update_selection();
+                            self.lib.open = false;
+                        } else {
+                            msg.push_str(tr!(
+                                " · Прежний набор сохранён",
+                                " · Previous set retained"
+                            ));
+                            self.lib.report = msg.clone();
+                        }
+                        msg
+                    }
                     Ok(Done::Report(s)) => s,
-                    Err(e) => localized!("Ошибка: {e}", "Error: {e}"),
+                    Err(e) => {
+                        let msg = localized!("Ошибка: {e}", "Error: {e}");
+                        self.lib.report = msg.clone();
+                        msg
+                    }
                 };
             }
         }
@@ -174,7 +306,7 @@ impl eframe::App for App {
                             EN.fetch_xor(true, Ordering::Relaxed);
                             self.status = hint(&self.pack);
                         }
-                        v.label(title("v1.0.0   /   WINDOWS  x64", 12., MUTED));
+                        v.label(title("v1.1.0   /   WINDOWS  x64", 12., MUTED));
                     });
                 });
                 ui.label(title(
@@ -186,8 +318,15 @@ impl eframe::App for App {
                     MUTED,
                 ));
                 ui.add_space(6.);
+                if self.lib.open {
+                    self.library_ui(ctx, ui);
+                    return;
+                }
                 ui.add_enabled_ui(ready && self.confirm.is_none(), |ui| {
                     ui.horizontal(|u| {
+                        if u.add(btn(tr!("Моды", "Mods"), true)).clicked() {
+                            self.lib.open = true;
+                        }
                         if u.add(btn(tr!("Источник", "Source"), false))
                             .on_hover_text(tr!(
                                 "Выбрать папку с модами вместо встроенного набора",
@@ -432,7 +571,13 @@ impl eframe::App for App {
                 }
             });
         let area = ctx.screen_rect();
-        ctx.layer_painter(LayerId::background()).text(area.left_bottom()+vec2(26.,-14.),Align2::LEFT_BOTTOM,"GTA III / SA   ·   Classic Lighting: OFF      /      VC   ·   F7      /      SA   ·   Ctrl + Shift + M",FontId::proportional(13.),MUTED);
+        ctx.layer_painter(LayerId::background()).text(
+            area.left_bottom() + vec2(26., -14.),
+            Align2::LEFT_BOTTOM,
+            "GTA III / SA   ·   Classic Lighting: OFF      /      VC   ·   F7      /      SA   ·   Ctrl + Shift + M",
+            FontId::proportional(13.),
+            MUTED,
+        );
         if self.preview {
             self.frame += 1;
             if self.frame == 4 {
@@ -477,8 +622,8 @@ fn cli(args: &[std::ffi::OsString]) -> Result<()> {
 fn hint(pack: &Pack) -> String {
     if pack.is_empty() {
         tr!(
-            "Нажмите «Источник» и выберите папку с распакованными модами.",
-            "Click Source and select a folder with extracted mods."
+            "Откройте «Моды» для загрузки или «Источник» для импорта готового профиля.",
+            "Open Mods to download files or Source to import an existing profile."
         )
     } else {
         tr!(
@@ -512,6 +657,11 @@ fn main() {
     drop(raw);
     let root = r"C:\Games\GTA - The Trilogy - DE";
     let mut app = App {
+        lib: online::Library {
+            open: args.iter().any(|a| a == "--library"),
+            ..Default::default()
+        },
+        pool: Arc::default(),
         root: if Path::new(root).is_dir() || preview {
             root.into()
         } else {
@@ -525,6 +675,7 @@ fn main() {
         preview,
         frame: 0,
     };
+    app.pool = app.pack.clone();
     app.update_selection();
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../docs/icon.png")).unwrap();
     let options = eframe::NativeOptions {

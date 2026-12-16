@@ -22,16 +22,28 @@ Bring back the PS2-era look of **GTA: The Trilogy – The Definitive Edition**. 
 
 ![English interface with all three local profiles loaded](docs/installer-en.png)
 
-### First run
+### Mod library · 1.1
 
-1. [Download the Windows EXE](https://github.com/BrainMcLore/trilogy-classic/releases/latest) and extract your [mods](docs/MODS.md) into a folder. Click **EN** at the top right or launch with `--en`.
-2. Click **Source** and choose that folder or an existing modded installation. Check the file counts. Only exact catalog matches qualify.
+![Select individual components](docs/library-en.png)
+
+1. [Download the EXE](https://github.com/BrainMcLore/trilogy-classic/releases/latest). Click **EN**, then **Mods**. Choose components and click **Get selected mods**. Files already loaded from a local bundle show **OK**.
+2. Review file counts and skipped items. Partial results replace the current selection on the main screen. If nothing matches, the previous set stays active.
 3. Close the games. **Browse** to the trilogy folder or one game folder containing `Gameface`. Select the games, click **Install** and confirm.
 4. Click **Verify** to compare installed files with the imported set. Turn **Classic Lighting** off in III and SA for these profiles.
 
+### Where files come from
+
+| Source | How it works |
+| --- | --- |
+| GitHub · 5 files | SkyGfxDE and ASI Loader download automatically. |
+| Nexus Mods · 21 files | Free users follow the Nexus links and save ZIP/RAR files in one folder. Select it with **Archives**. Premium users can enter a personal API key for automatic downloads. |
+| Local profile · 16 files | Import a configured GTA III installation with **Source** first for ReShade + REST. |
+
+Requires Windows curl.exe and tar.exe with ZIP/RAR support. [Archive hashes](sources.txt) are checked before extraction and files are verified again before installation. Cache location is `%LOCALAPPDATA%/TrilogyClassic/cache-v1`. The app sends the key only to the Nexus API and never writes it to settings or bundles. Changed upstream archives are skipped. Premium downloads have yet to be verified with a live account.
+
 ### Keep a portable copy
 
-**Build EXE** saves every recognized file to a new executable. The checkboxes control installation only. Keep this bundle private unless you have permission to redistribute its contents.
+**Build EXE** saves the current set to a new executable. The checkboxes control installation only. Keep this bundle private unless you have permission to redistribute its contents.
 
 **Roll back** restores files changed by the installer. Keep `Gameface/.trilogy-classic-v1` intact. Edited INIs are archived separately. If another managed file changed, preserve your edits and restore the installed version before retrying. Saves and voice packs stay untouched.
 
@@ -46,7 +58,7 @@ cargo build --release --locked
 .\target\release\trilogy-classic.exe --en
 ```
 
-For the optional full round-trip test, point `TC_SOURCE` at a complete local collection and run `cargo test --release --locked -- --include-ignored`. Installation tests use temporary directories.
+For the optional full round-trip test, point `TC_SOURCE` at a complete local collection and run `cargo test --release --locked -- --include-ignored`. The archive test also requires the pinned Nexus archives in Downloads or cache and fetches missing GitHub assets. Installation tests use temporary directories.
 
 </details>
 

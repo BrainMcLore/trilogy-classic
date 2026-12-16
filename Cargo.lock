@@ -2563,7 +2563,7 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "trilogy-classic"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "eframe",
  "flate2",
