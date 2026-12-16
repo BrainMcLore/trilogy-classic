@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="Trilogy Classic — Rust mod installer">
+<defs>
+<linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#101522"/><stop offset=".56" stop-color="#162230"/><stop offset="1" stop-color="#4c2946"/></linearGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffd18c"/><stop offset=".6" stop-color="#ff89c6"/><stop offset="1" stop-color="#ff457f"/></linearGradient>
+<pattern id="win" width="25" height="23" patternUnits="userSpaceOnUse"><path fill="#79e5c4" opacity=".58" d="M5 5h4v6H5z"/><path fill="#feb271" opacity=".7" d="M15 5h4v6h-4z"/></pattern>
+<path id="palm" d="M0 0Q-25-100-13-184Q-47-171-66-123Q-65-166-34-186Q-80-186-108-155Q-93-198-39-199Q-69-221-103-211Q-73-241-16-207Q-18-240 9-262Q0-231-3-206Q39-244 79-217Q37-225 16-202Q64-204 92-162Q51-189 11-188Q47-167 42-128Q24-165-5-181Q-12-114 17 0Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h1280v360H0z"/>
+<circle cx="993" cy="175" r="132" fill="url(#sun)"/>
+<path stroke="#302339" stroke-width="5" d="M852 163h284m-284 17h284m-284 20h284m-284 22h284m-284 24h284"/>
+<path fill="#172334" d="M640 360V260h40v-63h40v35h46V116h32v85h19v-12h57v57h36v-49h38v39h25v-20h65v-92h31v73h98v-36h72v-37h41v236z"/>
+<path fill="#0c1018" d="M0 312h582v-25h86v19h38v-68h36v-31h10v-37h15v-22h6V84h4v64h7v22h15v37h10v77h22v-54h50v-16h43v98h30v-61h61v32h61v-43h76v26h68v-88h60v182H0Z"/>
+<path fill="url(#win)" d="M754 214h45v82h-45zM842 239h29v45h-29zm46-13h25v55h-25zm78 35h43v37h-43z"/>
+<g fill="#0c1018"><use href="#palm" transform="translate(1183 324) rotate(-8) scale(1.05)"/><use href="#palm" transform="translate(1108 331) rotate(12) scale(.67)"/></g>
+<g font-family="Segoe UI,Arial,sans-serif"><g transform="translate(65 62) skewX(-15)"><path fill="#74edc4" d="M0 0h10v36H0z"/><path fill="#ff89c6" d="M21 0h10v36H21z"/><path fill="#ffb965" d="M42 0h10v36H42z"/></g>
+<text x="144" y="88" fill="#9eaec8" font-size="18" letter-spacing="4">THE DEFINITIVE EDITION</text>
+<text x="53" y="196" fill="#f3f5fc" font-weight="800" font-size="84" letter-spacing="-3">Trilogy Classic</text>
+<text x="59" y="251" fill="#74edc4" font-size="21" font-weight="600" letter-spacing="3">MOD INSTALLER  /  WINDOWS x64</text>
+<text x="59" y="337" fill="#9eaec8" font-size="15" letter-spacing="2">LIBERTY CITY   •   VICE CITY   •   SAN ANDREAS</text></g></svg>

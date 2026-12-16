@@ -1,0 +1,23 @@
+[package]
+name = "trilogy-classic"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "glow"] }
+rfd = "=0.15.4"
+sha2 = "0.10"
+flate2 = "1"
+serde = {version = "1", features = ["derive"]}
+serde_json = "1"
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+strip = true
+opt-level = 2
+
+
